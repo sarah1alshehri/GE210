@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>GE210 Interactive Quiz</title>
+  <style>
+    :root{--bg:#f7f2ea;--card:#fffaf4;--ink:#2b2118;--muted:#7b6f63;--accent:#8b5e34;--accent2:#d6b98c;--ok:#198754;--bad:#b42318;--soft:#efe2d0;}
+    *{box-sizing:border-box}
+    body{margin:0;font-family:Tahoma,Arial,sans-serif;background:linear-gradient(135deg,#f7f2ea,#fffaf4);color:var(--ink);line-height:1.8}
+    .wrap{max-width:980px;margin:auto;padding:24px}
+    header{background:var(--card);border:1px solid #eadcc9;border-radius:22px;padding:22px;box-shadow:0 12px 30px rgba(84,54,24,.08);margin-bottom:18px}
+    h1{margin:0 0 8px;font-size:28px;color:var(--accent)}
+    .sub{color:var(--muted);margin:0}
+    .bar{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;align-items:center}
+    button{border:0;border-radius:14px;padding:11px 16px;cursor:pointer;font-weight:700;background:var(--accent);color:white;transition:.15s;font-family:inherit}
+    button:hover{transform:translateY(-1px);opacity:.95}
+    .secondary{background:var(--soft);color:var(--ink)}
+    .stat{background:#fff;border:1px solid #eadcc9;border-radius:14px;padding:9px 12px;color:var(--muted)}
+    .card{background:var(--card);border:1px solid #eadcc9;border-radius:22px;padding:22px;margin:16px 0;box-shadow:0 10px 24px rgba(84,54,24,.07)}
+    .topic{display:inline-block;background:var(--soft);color:var(--accent);border-radius:999px;padding:4px 12px;font-size:13px;margin-bottom:10px}
+    .q{font-size:19px;font-weight:700;direction:ltr;text-align:left;margin:4px 0 14px}
+    .answers{display:grid;gap:10px}
+    .ans{width:100%;text-align:left;direction:ltr;background:white;color:var(--ink);border:2px solid #eadcc9;border-radius:16px;padding:12px 14px;font-weight:600}
+    .ans:hover{background:#fff4e6}
+    .ans.correct{border-color:var(--ok);background:#eaf7ef;color:#0f5132}
+    .ans.wrong{border-color:var(--bad);background:#fdecec;color:#842029}
+    .ans:disabled{cursor:default;opacity:1;transform:none}
+    .explain{display:none;margin-top:14px;padding:14px;border-radius:16px;background:#fff;border:1px dashed var(--accent2)}
+    .explain.show{display:block}
+    .explain b{color:var(--accent)}
+    .footer{color:var(--muted);text-align:center;margin:24px 0 8px;font-size:13px}
+    .progressOuter{height:12px;background:#eadcc9;border-radius:999px;overflow:hidden;flex:1;min-width:180px}
+    .progressInner{height:100%;width:0;background:var(--accent);transition:.2s}
+    @media(max-width:600px){.wrap{padding:14px}.q{font-size:16px}h1{font-size:23px}.bar{align-items:stretch}.stat,button{width:100%}.progressOuter{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>تدريب تفاعلي GE210</h1>
+      <p class="sub">اختاري الإجابة، وبعدها يظهر لك التصحيح والتفسير بالعربي. يوجد زر لخلط الأسئلة حتى ما تحفظين ترتيبها.</p>
+      <div class="bar">
+        <button onclick="shuffleAll()">🔀 خلط الأسئلة والخيارات</button>
+        <button class="secondary" onclick="resetQuiz()">إعادة المحاولة</button>
+        <span class="stat" id="score">النتيجة: 0 / 0</span>
+        <div class="progressOuter"><div class="progressInner" id="progress"></div></div>
+      </div>
+    </header>
+    <main id="quiz"></main>
+    <div class="footer">ملف HTML واحد جاهز للرفع على GitHub Pages.</div>
+  </div>
+
+<script>
+const originalQuestions = [
+  {topic:'Force', q:'1) What is cosα for force vector F = Ax + By + Cz (Given α, β and γ are the angles made by the vector with x, y and z axis respectively)?', options:['B/F','C/F','A/F','1'], answer:'A/F', exp:'لأن cosα يمثل اتجاه القوة مع محور x، ومركبة محور x هي A، لذلك cosα = A/F.'},
+  {topic:'Force', q:'2) What is the x-axis component of the force vector Ai + Bj + Ck with magnitude equal to F?', options:['B','C','Fcosα','Fcosβ'], answer:'Fcosα', exp:'المركبة على محور x تساوي مقدار القوة مضروبًا في cos الزاوية مع محور x، لذلك Fx = Fcosα.'},
+  {topic:'Force', q:'3) For a vector F, Fcosβ is equal to zero. What does this refer?', options:['X-axis component is zero','Y-axis component is zero','Z-axis component is zero','β = 180˚'], answer:'Y-axis component is zero', exp:'الزاوية β تخص محور y، لذلك Fcosβ هي مركبة القوة على محور y. إذا كانت صفر فهذا يعني أن مركبة y تساوي صفر.'},
+  {topic:'Force', q:'4) Which statement is correct about the vector F?', options:['F = Fcosβ + Fcosα + Fcosγ','F = Fsinβ + Fcosα + Fcosγ','F = Fcosβ + Fsinα + Fcosγ','F = Fcosβ + Fcosα + Fsinγ'], answer:'F = Fcosβ + Fcosα + Fcosγ', exp:'مركبات القوة على المحاور تعتمد على cos الزوايا مع المحاور: Fcosα و Fcosβ و Fcosγ.'},
+  {topic:'Force', q:'5) The resultant of two forces acting at an angle is maximum when the angle between them is:', options:['0°','45°','90°','180°'], answer:'0°', exp:'تكون المحصلة أكبر ما يمكن عندما تكون القوتان في نفس الاتجاه، أي الزاوية بينهما 0°.'},
+  {topic:'Equilibrium of a Particle', q:'6) Which of the following is a condition for equilibrium in two dimensions?', options:['∑Fx = 0 and ∑Fy = 0','∑Fz = 0','∑M = 0','∑F = ma'], answer:'∑Fx = 0 and ∑Fy = 0', exp:'في الاتزان ثنائي الأبعاد يجب أن يكون مجموع القوى في اتجاه x صفر ومجموع القوى في اتجاه y صفر.'},
+  {topic:'Equilibrium of a Particle', q:'7) For a particle in equilibrium under multiple forces, the vector sum of all the forces is:', options:['Maximum','Minimum','Zero','Infinite'], answer:'Zero', exp:'الجسم المتزن لا توجد عليه قوة محصلة، لذلك مجموع المتجهات لجميع القوى يساوي صفر.'},
+  {topic:'Equilibrium of a Particle', q:'8) Which one is not true for a particle in equilibrium?', options:['Net external force is zero','It may be at rest','It may move with constant velocity','It must be rotating'], answer:'It must be rotating', exp:'الجسم في الاتزان قد يكون ساكنًا أو يتحرك بسرعة ثابتة، لكن ليس شرطًا أن يدور.'},
+  {topic:'Moment of a Force', q:'9) The moment of a force about a point is defined as:', options:['Force × Mass','Force × Distance from point to the line of action','Force / Distance','Force × Velocity'], answer:'Force × Distance from point to the line of action', exp:'العزم يساوي القوة مضروبة في المسافة العمودية من النقطة إلى خط عمل القوة.'},
+  {topic:'Moment of a Force', q:'10) The moment of a force tends to produce:', options:['Linear motion','Vibrations','Rotational motion','Translational equilibrium'], answer:'Rotational motion', exp:'العزم هو تأثير القوة الذي يسبب دوران الجسم حول نقطة أو محور.'},
+  {topic:'Moment of a Force', q:'11) If the perpendicular distance from the axis is doubled, the moment becomes:', options:['Half','Double','Same','Zero'], answer:'Double', exp:'العزم = القوة × المسافة العمودية. إذا تضاعفت المسافة والقوة ثابتة، يتضاعف العزم.'},
+  {topic:'Moment of a Force', q:'12) The moment of a force is maximum when the angle between the force and the lever arm is:', options:['0°','45°','90°','180°'], answer:'90°', exp:'العزم يكون أكبر ما يمكن عندما تكون القوة عمودية على ذراع العزم، أي عند زاوية 90°.'},
+  {topic:'Moment of a Force', q:'13) Which of the following affects the moment of a force?', options:['Mass of the object only','Direction of the force','Distance from the point of rotation','Both B and C'], answer:'Both B and C', exp:'العزم يتأثر باتجاه القوة وبالمسافة عن نقطة الدوران، لذلك الإجابة الصحيحة Both B and C.'},
+  {topic:'Moment of a Force', q:'14) When the net moment acting on a body is zero, the body is in:', options:['Linear motion','Rotational equilibrium','Translational motion','Free fall'], answer:'Rotational equilibrium', exp:'إذا كان مجموع العزوم يساوي صفر فهذا يعني أن الجسم في اتزان دوراني.'},
+  {topic:'Moment of a Force', q:'15) Moment of a force is a:', options:['Scalar quantity','Vector quantity','Pseudo vector','Tensor'], answer:'Vector quantity', exp:'العزم له مقدار واتجاه، لذلك يعد كمية متجهة في هذا المنهج.'},
+  {topic:'Moment of a Couple', q:'16) What is a couple in mechanics?', options:['Two equal forces acting in the same direction','Two unequal forces acting along the same line','Two equal and opposite forces whose lines of action do not coincide','A single force acting on a body'], answer:'Two equal and opposite forces whose lines of action do not coincide', exp:'الازدواج يتكون من قوتين متساويتين ومتعاكستين ولا تقعان على نفس خط العمل.'},
+  {topic:'Moment of a Couple', q:'17) The moment of a couple is:', options:['Zero','Equal to the product of force and distance between forces','Equal to the sum of forces','Depends on the mass'], answer:'Equal to the product of force and distance between forces', exp:'عزم الازدواج = مقدار إحدى القوتين × المسافة العمودية بين القوتين.'},
+  {topic:'Moment of a Couple', q:'18) Which of the following is true about a couple?', options:['It produces translational motion','It has a resultant force','It produces rotational motion only','It has a net torque of zero'], answer:'It produces rotational motion only', exp:'الازدواج لا يعطي محصلة قوة انتقالية، لكنه ينتج تأثيرًا دورانيًا فقط.'},
+  {topic:'Moment of a Couple', q:'19) A couple consists of two forces each of 20 N separated by 0.5 m. The moment of the couple is:', options:['5 Nm','10 Nm','2.5 Nm','0 Nm'], answer:'10 Nm', exp:'عزم الازدواج = القوة × المسافة = 20 × 0.5 = 10 Nm.'},
+  {topic:'True / False', q:'1) If two forces act on an object in opposite directions with the same magnitude, the object will be in equilibrium.', options:['True','False'], answer:'True', exp:'لأن القوتين متساويتان ومتعاكستان، فتكون المحصلة صفر ويتحقق الاتزان.'},
+  {topic:'True / False', q:'2) The system is in equilibrium if the sum of all forces acting on it is non-zero.', options:['True','False'], answer:'False', exp:'الاتزان يحتاج أن يكون مجموع القوى صفر، وليس غير صفر.'},
+  {topic:'True / False', q:'3) The magnitude of the resultant of two coplanar forces increases as the angle between them increases.', options:['True','False'], answer:'False', exp:'كلما زادت الزاوية بين القوتين تقل المحصلة غالبًا، وتكون أكبر ما يمكن عند 0°.'},
+  {topic:'True / False', q:'4) The moment of a force is always zero if the force passes through the point of rotation.', options:['True','False'], answer:'True', exp:'إذا مر خط عمل القوة بنقطة الدوران تصبح المسافة العمودية صفر، وبالتالي العزم صفر.'},
+  {topic:'True / False', q:'5) The moment of a force is a scalar quantity.', options:['True','False'], answer:'False', exp:'حسب الملف، عزم القوة كمية متجهة وليست قياسية.'},
+  {topic:'True / False', q:'6) The moment of a force is always calculated with respect to a specific point.', options:['True','False'], answer:'True', exp:'لازم نحدد النقطة أو المحور الذي نحسب العزم حوله.'},
+  {topic:'True / False', q:'7) A couple consists of two equal and opposite forces acting along the same line of action.', options:['True','False'], answer:'False', exp:'الازدواج يتكون من قوتين متساويتين ومتعاكستين لكن خطوط عملهما لا تتطابق.'},
+  {topic:'True / False', q:'8) A couple produces both translational and rotational motion.', options:['True','False'], answer:'False', exp:'الازدواج ينتج حركة/تأثيرًا دورانيًا فقط، وليس انتقالًا ودورانًا معًا.'}
+];
+
+let questions = [];
+let answered = 0;
+let correct = 0;
+
+function shuffle(arr){
+  const a = [...arr];
+  for(let i=a.length-1;i>0;i--){
+    const j = Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+function prepare(shuffleQuestions=true){
+  questions = (shuffleQuestions ? shuffle(originalQuestions) : [...originalQuestions]).map(q => ({...q, options: shuffle(q.options), answered:false}));
+  answered = 0; correct = 0; render(); updateScore();
+}
+function render(){
+  const quiz = document.getElementById('quiz');
+  quiz.innerHTML = '';
+  questions.forEach((item, idx)=>{
+    const card = document.createElement('section');
+    card.className = 'card';
+    card.innerHTML = `<span class="topic">${item.topic}</span><div class="q">${item.q}</div><div class="answers"></div><div class="explain" id="exp-${idx}"><b>التفسير:</b> ${item.exp}</div>`;
+    const answers = card.querySelector('.answers');
+    item.options.forEach(opt=>{
+      const btn = document.createElement('button');
+      btn.className = 'ans';
+      btn.textContent = opt;
+      btn.onclick = () => choose(idx, opt, btn, answers);
+      answers.appendChild(btn);
+    });
+    quiz.appendChild(card);
+  });
+}
+function choose(idx, opt, btn, answersBox){
+  const item = questions[idx];
+  if(item.answered) return;
+  item.answered = true; answered++;
+  const buttons = answersBox.querySelectorAll('button');
+  buttons.forEach(b=>{
+    b.disabled = true;
+    if(b.textContent === item.answer) b.classList.add('correct');
+  });
+  if(opt === item.answer){correct++; btn.classList.add('correct');}
+  else{btn.classList.add('wrong');}
+  document.getElementById(`exp-${idx}`).classList.add('show');
+  updateScore();
+}
+function updateScore(){
+  document.getElementById('score').textContent = `النتيجة: ${correct} / ${answered}`;
+  const pct = questions.length ? (answered/questions.length)*100 : 0;
+  document.getElementById('progress').style.width = pct + '%';
+}
+function shuffleAll(){prepare(true); window.scrollTo({top:0,behavior:'smooth'});}
+function resetQuiz(){prepare(false); window.scrollTo({top:0,behavior:'smooth'});}
+prepare(true);
+</script>
+</body>
+</html>
